@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Celestial State — Agent Lifecycle Simulation</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2222%22 fill=%22%23f0c674%22/><ellipse cx=%2250%22 cy=%2250%22 rx=%2245%22 ry=%2212%22 fill=%22none%22 stroke=%22%23f0c674%22 stroke-width=%225%22 transform=%22rotate(-20 50 50)%22/><circle cx=%2250%22 cy=%2250%22 r=%2210%22 fill=%22%233c2a08%22/></svg>">
+<style>
+:root{
+  --bg-0:#05070d;--bg-1:#0a0f1c;--ink:#e6ecf7;--ink-dim:#e0e7f5;--ink-faint:#bcc7dd;
+  --line:rgba(255,255,255,.08);--line-s:rgba(255,255,255,.18);
+  --gold:#f0c674;--gold-s:#d9a441;--teal:#6ee7d1;--teal-s:#3ec6ae;
+  --red:#ff7b7b;--amber:#ffb547;--green:#7ee49a;--violet:#b49bff;--blue:#8ab4ff;
+}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(1200px 700px at 80% -10%,rgba(240,198,116,.07),transparent 60%),radial-gradient(900px 600px at 10% 110%,rgba(110,231,209,.06),transparent 60%),linear-gradient(180deg,var(--bg-0),var(--bg-1) 60%,#070a12);color:var(--ink);font-family:ui-sans-serif,-apple-system,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
+.stars{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(1px 1px at 15% 25%,rgba(255,255,255,.4),transparent 60%),radial-gradient(1px 1px at 68% 75%,rgba(255,255,255,.25),transparent 60%),radial-gradient(1.5px 1.5px at 83% 18%,rgba(255,255,255,.35),transparent 60%);opacity:.6}
+.wrap{position:relative;z-index:2;max-width:1440px;margin:0 auto;padding:12px 20px;height:100vh;display:flex;flex-direction:column}
+.hdr{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:12px;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:14px}
+.seal{width:40px;height:40px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#fde9b2,var(--gold-s) 55%,#7a5a1e 90%);box-shadow:0 0 0 1px rgba(255,255,255,.15),0 0 20px rgba(240,198,116,.3),inset 0 0 8px rgba(0,0,0,.35);position:relative}
+.seal::after{content:"";position:absolute;inset:0;background:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2220%22 fill=%22%233c2a08%22/><ellipse cx=%2250%22 cy=%2250%22 rx=%2244%22 ry=%2211%22 fill=%22none%22 stroke=%22%233c2a08%22 stroke-width=%226%22 transform=%22rotate(-20 50 50)%22/></svg>') no-repeat center;background-size:26px;filter:drop-shadow(0 1px 1px rgba(255,255,255,.2))}
+h1{font-family:"Iowan Old Style","Georgia","Palatino",serif;font-weight:500;font-size:22px;margin:0;letter-spacing:.02em}
+h1 .em{color:var(--gold)}
+.sub{color:var(--ink-faint);font-size:10px;margin-top:2px;letter-spacing:.12em;text-transform:uppercase}
+.hdr-btns{display:flex;gap:8px}
+button{font:inherit;color:var(--ink);background:rgba(255,255,255,.03);border:1px solid var(--line-s);border-radius:999px;padding:7px 16px;cursor:pointer;transition:all 150ms;letter-spacing:.02em;font-size:13px}
+button:hover:not(:disabled){background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.25)}
+button.primary{background:linear-gradient(180deg,#f0c674,#c99a3f);color:#2a1f07;border-color:#a07b27;box-shadow:0 4px 15px rgba(240,198,116,.2);font-weight:600}
+button.primary:hover:not(:disabled){color:#2a1f07;background:linear-gradient(180deg,#f3d18e,#d9a441)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle;animation:blink 1.1s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+.sources{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px;flex-shrink:0}
+.sources.is-hidden{display:none}
+.src-card{border:1px solid var(--line-s);border-radius:12px;padding:10px 14px;position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.03),rgba(255,255,255,.01))}
+.src-card::before{content:"";position:absolute;inset:0;border-radius:12px;opacity:.05}
+.src-card.human::before{background:radial-gradient(circle at 30% 30%,var(--violet),transparent 60%)}
+.src-card.org::before{background:radial-gradient(circle at 30% 30%,var(--blue),transparent 60%)}
+.src-card.agnt::before{background:radial-gradient(circle at 30% 30%,var(--teal),transparent 60%)}
+.src-hdr{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.src-ico{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:12px;flex-shrink:0}
+.src-card.human .src-ico{background:rgba(180,155,255,.14);color:var(--violet)}
+.src-card.org .src-ico{background:rgba(138,180,255,.14);color:var(--blue)}
+.src-card.agnt .src-ico{background:rgba(110,231,209,.14);color:var(--teal)}
+.src-title{font-size:11px;font-weight:600;color:var(--ink);letter-spacing:.04em}
+.src-sub{font-size:9px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase}
+.src-rows{display:flex;flex-direction:column;gap:5px}
+.src-row{display:flex;align-items:flex-start;gap:6px;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.02);border:1px solid var(--line);font-size:10.5px}
+.sd{width:5px;height:5px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.src-card.human .sd{background:var(--violet)}
+.src-card.org .sd{background:var(--blue)}
+.src-card.agnt .sd{background:var(--teal)}
+.sn{color:var(--ink);font-weight:500}
+.sr{color:var(--ink-dim);font-size:10px;line-height:1.3}
+.fleet{display:flex;gap:8px;padding:6px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.2);overflow-x:auto;align-items:center;flex-shrink:0}
+.fleet-lbl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint);white-space:nowrap;margin-right:4px}
+.fa{display:flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line-s);border-radius:999px;white-space:nowrap;font-size:10.5px;background:rgba(255,255,255,.02);transition:all 400ms;cursor:pointer;user-select:none}
+.fa:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.25)}
+.fa.selected{border-color:var(--teal);background:rgba(110,231,209,.1);box-shadow:0 0 10px rgba(110,231,209,.12)}
+.fa .fd{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 4px var(--teal);animation:fp 2s ease-in-out infinite}
+@keyframes fp{0%,100%{opacity:1}50%{opacity:.35}}
+.fa .fd.warn{background:var(--amber);box-shadow:0 0 4px var(--amber)}
+.fa .fd.fail{background:var(--red);box-shadow:0 0 4px var(--red);animation:none}
+.fa .fd.gray{background:var(--ink-faint);box-shadow:none;animation:none}
+.fa .fd.gold{background:var(--gold);box-shadow:0 0 4px var(--gold)}
+.fa .fi{color:var(--ink);font-family:ui-monospace,monospace;font-size:10.5px}
+.fa .fo{color:var(--ink-faint);font-size:10px}
+.fa.active{border-color:var(--teal);background:rgba(110,231,209,.06);box-shadow:0 0 10px rgba(110,231,209,.1)}
+.fa.suspect{border-color:var(--amber);background:rgba(255,181,71,.04)}
+.fa.suspended{border-color:var(--red);background:rgba(255,123,123,.04)}
+.fa.retired{opacity:.4}
+.timeline{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;position:relative;margin-bottom:12px;padding:12px 6px 8px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);flex-shrink:0}
+.tl-track{position:absolute;top:23px;height:2px;background:var(--line-s);z-index:0}
+.tl-fill{position:absolute;top:23px;height:2px;background:linear-gradient(90deg,var(--gold),var(--teal));width:0%;transition:width 500ms ease;box-shadow:0 0 8px rgba(240,198,116,.3)}
+.tl-step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:2px}
+.tl-dot{width:20px;height:20px;border-radius:50%;background:var(--bg-1);border:2px solid var(--line-s);display:grid;place-items:center;font-size:9px;color:var(--ink-faint);transition:all 300ms}
+.tl-step.done .tl-dot{background:var(--gold);border-color:var(--gold);color:#2a1f07;box-shadow:0 0 10px rgba(240,198,116,.3)}
+.tl-step.active .tl-dot{background:var(--bg-0);border-color:var(--teal);color:var(--teal);box-shadow:0 0 16px rgba(110,231,209,.5);animation:tlp 1.8s ease-in-out infinite}
+@keyframes tlp{0%,100%{box-shadow:0 0 12px rgba(110,231,209,.4)}50%{box-shadow:0 0 24px rgba(110,231,209,.7)}}
+.tl-label{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+.tl-step.active .tl-label{color:var(--teal)}
+.tl-step.done .tl-label{color:var(--gold-s)}
+.grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:12px;flex:1;min-height:0;align-items:stretch}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));border:1px solid var(--line);border-radius:14px;padding:clamp(14px,1vw,16px);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.panel h2{margin:0 0 2px;font-family:"Iowan Old Style","Georgia",serif;font-weight:500;font-size:18px;letter-spacing:.01em}
+.eyebrow{color:var(--gold);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px}
+.desc{color:var(--ink-dim);font-size:12.5px;line-height:1.5;margin-top:6px}
+.substep{display:flex;align-items:center;gap:10px;margin:8px 0 4px;font-size:10.5px;color:var(--ink-faint);letter-spacing:.04em}
+.ss-dots{display:flex;gap:4px}
+.ss-dot{width:6px;height:6px;border-radius:50%;background:var(--line-s);transition:all 350ms}
+.ss-dot.done{background:var(--gold)}
+.ss-dot.active{background:var(--teal);box-shadow:0 0 6px rgba(110,231,209,.5);animation:ssd 1.2s ease-in-out infinite}
+@keyframes ssd{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+.ss-text{color:var(--ink-dim)}
+.stage{flex:1 1 auto;min-height:180px;border:1px dashed var(--line-s);border-radius:12px;position:relative;padding:10px;background:radial-gradient(500px 260px at 50% 40%,rgba(110,231,209,.03),transparent 70%),linear-gradient(180deg,rgba(0,0,0,.15),transparent);overflow:hidden;margin:8px 0}
+.stage .scene-root{width:100%;height:100%;overflow:auto;animation:fadeUp 350ms ease;scrollbar-gutter:stable both-edges}
+.scene-content{min-width:560px;min-height:100%;padding-bottom:8px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.play-bar{position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--gold),var(--teal));transform:scaleX(0);transform-origin:left;transition:transform linear}
+.orb{width:50px;height:50px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#fff,#b49bff 48%,#3a2b9a 90%);box-shadow:0 0 0 1px rgba(255,255,255,.15),0 0 20px rgba(180,155,255,.4),inset 0 0 10px rgba(0,0,0,.3);position:relative;animation:flt 4s ease-in-out infinite;transition:filter 500ms,opacity 500ms}
+.orb::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:1px solid rgba(180,155,255,.2);animation:hlo 4s ease-in-out infinite}
+.orb.sm{width:38px;height:38px}.orb.sm::after{inset:-6px}
+.orb.xs{width:34px;height:34px;animation:none}.orb.xs::after{inset:-5px;animation:none}
+.orb.teal{background:radial-gradient(circle at 35% 30%,#fff,#6ee7d1 48%,#0e5047 90%);box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 24px rgba(110,231,209,.45)}.orb.teal::after{border-color:rgba(110,231,209,.3)}
+.orb.gold{background:radial-gradient(circle at 35% 30%,#fff5dc,#f0c674 48%,#5a3d10 90%);box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 24px rgba(240,198,116,.45)}.orb.gold::after{border-color:rgba(240,198,116,.3)}
+.orb.amber{background:radial-gradient(circle at 35% 30%,#fff8e8,#ffb547 48%,#5a3908 90%);box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 28px rgba(255,181,71,.5)}.orb.amber::after{border-color:rgba(255,181,71,.35)}
+.orb.red{background:radial-gradient(circle at 35% 30%,#fff,#ff7b7b 48%,#6b1f1f 90%);box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 30px rgba(255,123,123,.5)}.orb.red::after{border-color:rgba(255,123,123,.35)}
+.orb.blue{background:radial-gradient(circle at 35% 30%,#fff,#8ab4ff 48%,#1e3b7a 90%);box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 24px rgba(138,180,255,.45)}.orb.blue::after{border-color:rgba(138,180,255,.35)}
+.orb.gray{background:radial-gradient(circle at 35% 30%,#ccc,#888 48%,#333 90%);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 0 10px rgba(0,0,0,.4);filter:saturate(.3);animation:none}.orb.gray::after{border-color:rgba(255,255,255,.1);animation:none}
+.orb.zoom{animation:zmIn 600ms cubic-bezier(.4,.1,.2,1) forwards,flt 4s ease-in-out 600ms infinite}
+@keyframes flt{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes hlo{0%,100%{transform:scale(1);opacity:.4}50%{transform:scale(1.15);opacity:.1}}
+@keyframes zmIn{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.ac{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.ac .nm{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--ink);letter-spacing:.04em}
+.ac .rl{font-size:9.5px;color:var(--ink-faint)}
+.ac .sp{font-size:9px;color:var(--ink-faint);font-style:italic}
+.badge{display:inline-block;padding:1px 6px;border-radius:999px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;background:rgba(110,231,209,.08);color:var(--teal);border:1px solid rgba(110,231,209,.2)}
+.badge.gold{background:rgba(240,198,116,.08);color:var(--gold);border-color:rgba(240,198,116,.2)}
+.badge.amber{background:rgba(255,181,71,.08);color:var(--amber);border-color:rgba(255,181,71,.2)}
+.badge.red{background:rgba(255,123,123,.08);color:var(--red);border-color:rgba(255,123,123,.25)}
+.r{opacity:0;transform:translateY(8px);transition:opacity 450ms,transform 450ms}
+.r.on{opacity:1;transform:none}
+.r.sc{transform:scale(.95)}
+.r.sc.on{transform:scale(1)}
+.beam{height:2px;background:linear-gradient(90deg,transparent,var(--gold) 50%,transparent);box-shadow:0 0 6px rgba(240,198,116,.3);transform:scaleX(0);transform-origin:left;transition:transform 700ms cubic-bezier(.4,.1,.2,1)}
+.beam.teal{background:linear-gradient(90deg,transparent,var(--teal) 50%,transparent);box-shadow:0 0 6px rgba(110,231,209,.3)}
+.beam.on{transform:scaleX(1)}
+.chk-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.02);border:1px solid var(--line);font-size:11.5px;transition:all 300ms}
+.chk-row.has-warn{font-weight:700;color:var(--amber);border-color:rgba(255,181,71,.4);background:rgba(255,181,71,.08)}
+.chk-row.has-warn .lb{color:var(--amber)}
+.text-warn{color:var(--amber) !important;font-weight:700}
+.text-danger{color:var(--red) !important;font-weight:700}
+.chk-row .ck{font-family:ui-monospace,monospace;font-size:12px;width:16px;text-align:center;opacity:0;transition:opacity 300ms}
+.chk-row .ck.on{opacity:1}
+.ck.pass{color:var(--green)}.ck.warn{color:var(--amber)}.ck.fail{color:var(--red)}
+.chk-row .lb{color:var(--ink-dim)}
+.ac-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ac-card{padding:10px 6px;border:1px solid var(--line-s);border-radius:8px;background:rgba(255,255,255,.02);text-align:center;font-size:10.5px;color:var(--ink-faint);line-height:1.4;transition:all 400ms}
+.ac-card .ssn{display:block;font-family:ui-monospace,monospace;font-size:8.5px;letter-spacing:.2em;color:var(--ink-faint);margin-bottom:4px}
+.ac-card.on{border-color:var(--teal);background:rgba(110,231,209,.06);color:var(--teal);box-shadow:0 0 15px rgba(110,231,209,.1)}
+.ac-card.on .ssn{color:var(--teal-s)}
+.sim-op{display:grid;grid-template-columns:50px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-family:ui-monospace,monospace;font-size:10.5px;color:var(--ink-dim);opacity:0;transform:translateX(-4px);transition:all 300ms}
+.sim-op.on{opacity:1;transform:none}
+.sim-op .op-id{color:var(--ink-faint)}
+.op-res.ok{color:var(--green)}.op-res.warn{color:var(--amber)}
+.arena{border:1px solid var(--line-s);border-radius:12px;padding:12px;background:radial-gradient(700px 250px at 50% 100%,rgba(138,180,255,.05),transparent 70%),rgba(0,0,0,.25);position:relative}
+.arena-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.arena-title{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
+.arena-live{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--green)}
+.arena-agents{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.arena-a{position:relative;transition:all 350ms}
+.arena-a .spl{position:absolute;inset:-20px;border-radius:50%;background:radial-gradient(circle,rgba(138,180,255,.25),transparent 60%);opacity:0;transition:opacity 400ms;pointer-events:none}
+.arena-a.focus .spl{opacity:1}
+.arena-a.dim{opacity:.25;filter:saturate(.3)}
+.ops-tick{font-family:ui-monospace,monospace;font-size:9px;color:var(--ink-faint);text-align:center;margin-top:4px}
+.qa{border:1px solid var(--line-s);border-radius:10px;padding:12px 14px;background:rgba(0,0,0,.35);font-family:ui-monospace,"SF Mono",monospace;font-size:11.5px;min-height:70px}
+.qa-ln{padding:1px 0;opacity:0;transform:translateY(2px);transition:all 300ms}
+.qa-ln.on{opacity:1;transform:none}
+.qa-q{color:var(--blue)}.qa-a{color:var(--ink-dim);padding-left:10px}
+.qa-v{font-weight:700;margin-top:4px}
+.qa-v.pass{color:var(--teal)}.qa-v.fail{color:var(--red)}
+.h-meter{display:grid;grid-template-columns:140px 1fr 60px;gap:10px;align-items:center;padding:6px 0}
+.h-lb{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--ink-dim)}
+.h-trk{height:5px;background:rgba(255,255,255,.06);border-radius:5px;overflow:hidden}
+.h-bar{height:100%;width:0%;border-radius:5px;transition:width 1.1s ease,background 600ms;background:var(--green)}
+.h-bar.warn{background:var(--amber)}.h-bar.fail{background:var(--red)}
+.h-val{font-family:ui-monospace,monospace;font-size:10.5px;text-align:right;color:var(--ink);transition:color 600ms}
+.h-val.warn{color:var(--amber)}.h-val.fail{color:var(--red)}
+.vault{width:80px;height:80px;border-radius:12px;border:1px solid var(--gold);background:linear-gradient(180deg,rgba(240,198,116,.1),rgba(240,198,116,.01));display:grid;place-items:center;position:relative;box-shadow:inset 0 0 15px rgba(240,198,116,.06),0 0 20px rgba(240,198,116,.1)}
+.vault::before{content:"";position:absolute;inset:8px;border:1px dashed rgba(240,198,116,.25);border-radius:8px}
+.vault .star{font-size:30px;color:var(--gold);text-shadow:0 0 12px rgba(240,198,116,.6)}
+.passport{background:repeating-linear-gradient(135deg,rgba(240,198,116,.03) 0 2px,transparent 2px 12px),linear-gradient(180deg,#1b1405,#0d0a03);border:1px solid rgba(240,198,116,.2);border-radius:14px;padding:14px;position:relative;flex-shrink:0}
+.passport::before{content:"CELESTIAL STATE · AGENT PASSPORT";position:absolute;top:10px;right:12px;font-size:8px;letter-spacing:.22em;color:rgba(240,198,116,.68)}
+.passport h3{margin:0 0 10px;font-family:"Iowan Old Style","Georgia",serif;font-size:14px;color:var(--gold);font-weight:500;letter-spacing:.1em;text-transform:uppercase}
+.seal-sm{display:inline-block;width:24px;height:24px;margin-right:8px;background:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2222%22 fill=%22%23f0c674%22/><ellipse cx=%2250%22 cy=%2250%22 rx=%2245%22 ry=%2212%22 fill=%22none%22 stroke=%22%23f0c674%22 stroke-width=%228%22 transform=%22rotate(-20 50 50)%22/><circle cx=%2250%22 cy=%2250%22 r=%2210%22 fill=%22%233c2a08%22/></svg>') no-repeat center;background-size:contain;vertical-align:middle;filter:drop-shadow(0 0 5px rgba(240,198,116,.4))}
+.field{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px dashed rgba(240,198,116,.12);align-items:start}
+.field:first-of-type{border-top:0}
+.fk{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:rgba(240,198,116,.82)}
+.fv{font-size:11px;line-height:1.35;color:var(--ink);font-family:ui-monospace,"SF Mono",monospace;overflow-wrap:anywhere}
+.fv.empty{color:var(--ink-faint);font-style:italic;font-family:inherit}
+.lic{display:inline-block;padding:1px 6px;margin:2px 2px 2px 0;font-size:10px;border-radius:999px;background:rgba(240,198,116,.08);color:var(--gold);border:1px solid rgba(240,198,116,.2)}
+.lic.revoked{text-decoration:line-through;opacity:.3}
+@keyframes cIn{from{transform:translateY(-4px);opacity:0}to{transform:none;opacity:1}}
+.tr-row{display:flex;align-items:center;gap:8px}
+.tr-bar{flex:1;height:5px;border-radius:5px;background:rgba(255,255,255,.05);overflow:hidden}
+.tr-fill{height:100%;width:0%;border-radius:5px;background:linear-gradient(90deg,var(--gold),var(--teal));transition:width 600ms}
+.tr-val{font-family:ui-monospace,monospace;font-size:11px;color:var(--gold)}
+.record{margin-top:10px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:10px 14px;height:118px;min-height:118px;display:flex;flex-direction:column;flex:0 0 118px;transition:all 400ms cubic-bezier(0.4, 0, 0.2, 1);position:relative;z-index:10}
+.record.expanded-col{position:absolute;bottom:0;right:0;width:100%;height:calc(100% - 130px);z-index:100;background:var(--bg-1);margin:0;border-radius:14px 0 0 0;border-bottom:0;border-right:0;box-shadow:-10px 0 30px rgba(0,0,0,.5)}
+.record h3{margin:0 0 8px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+#log-entries{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line-s) transparent}
+.log-filters{display:flex;gap:4px;align-items:center}
+.log-flt{padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.02);border:1px solid var(--line);cursor:pointer;font-size:8px;color:var(--ink-faint);transition:all 200ms;text-transform:uppercase;letter-spacing:.05em}
+.log-flt:hover{background:rgba(255,255,255,.05);color:var(--ink-dim)}
+.log-flt.active{background:rgba(110,231,209,.1);border-color:var(--teal);color:var(--teal)}
+.log-row{display:grid;grid-template-columns:55px 70px 1fr;grid-template-rows:auto auto;gap:6px;font-size:11px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline;animation:sIn 280ms ease;cursor:pointer;transition:background 200ms}
+.log-row:hover{background:rgba(255,255,255,.01)}
+.log-row.expanded{background:rgba(0,0,0,.25);padding-bottom:10px}
+.log-detail{grid-column:3;grid-row:2;font-size:10px;color:var(--ink-faint);margin-top:4px;padding:6px 8px;background:rgba(0,0,0,.2);border-radius:6px;border:1px solid var(--line);display:none;line-height:1.5}
+.log-row.expanded .log-detail{display:block}
+.log-detail b{color:var(--ink-dim);font-weight:500;margin-right:4px}
+.log-row:last-child{border-bottom:0}
+@keyframes sIn{from{transform:translateX(-4px);opacity:0}to{transform:none;opacity:1}}
+.log-ts{font-family:ui-monospace,monospace;color:var(--ink-faint);font-size:10px}
+.log-tag{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);border:1px solid rgba(110,231,209,.2);border-radius:4px;padding:1px 4px;text-align:center;background:rgba(110,231,209,.05)}
+.log-tag.gold{color:var(--gold);border-color:rgba(240,198,116,.2);background:rgba(240,198,116,.05)}
+.log-tag.warn{color:var(--amber);border-color:rgba(255,181,71,.2);background:rgba(255,181,71,.05)}
+.log-tag.fail{color:var(--red);border-color:rgba(255,123,123,.2);background:rgba(255,123,123,.05)}
+.log-tag.violet{color:var(--violet);border-color:rgba(180,155,255,.2);background:rgba(180,155,255,.05)}
+.log-msg{color:var(--ink);line-height:1.4}
+.log-sig{color:var(--ink-faint);font-family:ui-monospace,monospace;font-size:9px;display:block;margin-top:1px}
+.verdict{margin-top:10px;border:1px solid var(--line-s);border-radius:10px;padding:10px 14px;display:flex;align-items:flex-start;gap:10px;background:rgba(0,0,0,.2)}
+.v-badge{font-size:9px;letter-spacing:.14em;text-transform:uppercase;padding:3px 6px;border-radius:999px;background:rgba(110,231,209,.1);color:var(--teal);border:1px solid rgba(110,231,209,.3);white-space:nowrap}
+.verdict.warn .v-badge{background:rgba(255,181,71,.1);color:var(--amber);border-color:rgba(255,181,71,.3)}
+.verdict.fail .v-badge{background:rgba(255,123,123,.1);color:var(--red);border-color:rgba(255,123,123,.3)}
+.v-msg{font-size:12.5px;line-height:1.5;color:var(--ink)}
+.stack{display:flex;flex-direction:column;gap:4px;width:100%;max-width:540px;margin:0 auto}
+.sl{padding:8px 12px;border-radius:8px;border:1px solid var(--line-s);background:rgba(255,255,255,.02);font-size:11.5px;display:flex;justify-content:space-between;color:var(--ink-dim)}
+.sl.cs{background:linear-gradient(90deg,rgba(240,198,116,.12),rgba(110,231,209,.1));border-color:var(--gold);color:var(--ink)}
+.sl.cs .cs-lbl{color:var(--gold);font-weight:600;letter-spacing:.1em}
+.narr{font-size:11.25px;color:var(--ink-dim);line-height:1.45;margin-top:2px}
+.narr em{color:var(--ink);font-style:normal}
+.tiny{font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px}
+.health{display:flex;flex-direction:column;gap:2px}
+.hm-row{display:flex;justify-content:space-between;padding:2px 0;font-size:10.5px}
+.foot{margin-top:auto;padding-top:12px;color:var(--ink-faint);font-size:11px;text-align:center;letter-spacing:.05em;flex-shrink:0}
+.foot em{color:var(--ink-dim);font-style:normal}
+aside{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;min-width:0;width:100%}
+.panel-sc{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+aside .panel{padding:12px 14px}
+@media (max-width:1200px),(max-height:900px){
+  .grid{grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr)}
+  .timeline{gap:4px;padding:10px 4px 6px}
+  .tl-label{font-size:8.5px}
+  .record{height:110px;min-height:110px;flex-basis:110px}
+  .desc,.v-msg,.narr{font-size:11.5px}
+  aside{min-width:0}
+  .scene-content{min-width:520px}
+}
+@media (max-width:980px),(max-height:780px){
+  .wrap{padding:10px 12px}
+  .hdr{gap:16px;margin-bottom:10px}
+  .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .panel{padding:12px}
+  .stage{padding:9px;min-height:160px}
+  .record{height:104px;min-height:104px;flex-basis:104px}
+  .timeline{margin-bottom:10px}
+  aside{min-width:0}
+  .scene-content{min-width:480px}
+}
+#timeline.interactive .tl-step { cursor: pointer; }
+#timeline.interactive .tl-step:hover .tl-dot { background: var(--bg-1); color: var(--teal); border-color: var(--teal); box-shadow: 0 0 8px rgba(110,231,209,0.3); }
+#btn-reset.btn-danger { background: rgba(255,123,123,0.15); color: var(--red); border-color: var(--red); }
+.lean-btn{background:rgba(255,255,255,.05);border:1px solid var(--line-s);border-radius:4px;padding:2px 6px;font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--gold);margin-left:8px;cursor:pointer;vertical-align:middle;transition:all 150ms}
+.lean-btn:hover{background:rgba(240,198,116,.15);border-color:var(--gold);color:var(--ink)}
+.modal-ovr{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:1000;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity 250ms}
+.modal-ovr.on{opacity:1;pointer-events:auto}
+.modal{background:var(--bg-1);border:1px solid var(--line-s);border-radius:12px;width:100%;max-width:740px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.5),0 0 20px rgba(240,198,116,.05)}
+.modal-hdr{padding:12px 16px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-hdr span{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.modal-hdr button{background:none;border:none;padding:4px;font-size:16px;line-height:1;color:var(--ink-faint);cursor:pointer}
+.modal-hdr button:hover{color:var(--ink)}
+.comp-tab{width:100%;border-collapse:collapse;font-size:11.5px}
+.comp-tab th{text-align:left;padding:10px 14px;background:rgba(255,255,255,.02);font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-faint);border-bottom:1px solid var(--line)}
+.comp-tab td{padding:10px 14px;border-bottom:1px solid var(--line);color:var(--ink-dim)}
+.comp-tab tr:last-child td{border-bottom:none}
+.comp-tab td:first-child{color:var(--gold);font-weight:600;width:120px}
+.comp-tab td:nth-child(3){color:var(--teal);font-weight:500}
+.comp-tab td:last-child{color:var(--ink-faint);font-size:10.5px}
+.vision-img{width:100%;height:auto;display:block;border-radius:0 0 12px 12px}
+#vision-ovr .modal{max-width:800px;border-color:var(--teal)}
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="wrap">
+<header class="hdr">
+  <div class="brand">
+    <div class="seal"></div>
+    <div>
+      <h1>The <span class="em">Celestial State</span></h1>
+      <div class="sub">Agent Governance &middot; Lifecycle Simulation &middot; Concept Demonstration <button id="btn-comp" class="lean-btn">Compare OS &rarr;</button> <button id="btn-vision" class="lean-btn">System Vision &rarr;</button></div>
+    </div>
+  </div>
+  <div class="hdr-btns" id="hdr-btns">
+    <button id="btn-reset">&#x21BA; Reset</button>
+    <div id="next-ctrl" style="display:flex;gap:8px">
+      <button id="btn-next" class="primary">Begin Simulation &rarr;</button>
+    </div>
+  </div>
+</header>
+<div class="modal-ovr" id="comp-ovr">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span>System Architecture Comparison</span>
+      <button onclick="q('#comp-ovr').classList.remove('on')">&times;</button>
+    </div>
+    <table class="comp-tab">
+      <thead>
+        <tr><th>Category</th><th>Traditional System</th><th>Agent System (Celestial)</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Border Control</td><td>Customs & Border Control</td><td>Entry Gate</td><td>Screen entrants and verify authorization</td></tr>
+        <tr><td>Identity</td><td>Ministry of Interior</td><td>Identity Registry</td><td>Cryptographic passports for agents</td></tr>
+        <tr><td>Education</td><td>Education System</td><td>Agent Academy</td><td>Train and certify competence</td></tr>
+        <tr><td>Security</td><td>Active Police</td><td>Random Patrol Engine</td><td>Surprise drills and credential challenges</td></tr>
+        <tr><td>Health</td><td>Public Health Service</td><td>Agent Health Monitor</td><td>Detect context fatigue and drift</td></tr>
+        <tr><td>Records</td><td>National Registry</td><td>Behavioral History</td><td>Permanent tamper-proof record</td></tr>
+        <tr><td>Licensing</td><td>Professional Licensing</td><td>Capability Ladder</td><td>Graduated privileges based on trust</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="modal-ovr" id="vision-ovr">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span>Celestial State Vision</span>
+      <button onclick="q('#vision-ovr').classList.remove('on')">&times;</button>
+    </div>
+    <img src="logo.png" alt="Celestial State Vision" class="vision-img">
+  </div>
+</div>
+<div class="sources" id="sources-row">
+  <div class="src-card human">
+    <div class="src-hdr"><div class="src-ico">&#x1F464;</div><div><div class="src-title">Human Dispatchers</div><div class="src-sub">Engineers &middot; Analysts</div></div></div>
+    <div class="src-rows">
+      <div class="src-row"><div class="sd"></div><div><div class="sn">Sarah Chen &middot; ops-team@acme</div><div class="sr">&rarr; ARCHIVIST-7</div></div></div>
+      <div class="src-row"><div class="sd"></div><div><div class="sn">James Patel &middot; SRE</div><div class="sr">&rarr; MEDIC-9</div></div></div>
+    </div>
+  </div>
+  <div class="src-card org">
+    <div class="src-hdr"><div class="src-ico">&#x25FC;</div><div><div class="src-title">Organizations</div><div class="src-sub">Partners &middot; APIs</div></div></div>
+    <div class="src-rows">
+      <div class="src-row"><div class="sd"></div><div><div class="sn">ResearchCo &middot; API token</div><div class="sr">&rarr; LIBRARIAN-4</div></div></div>
+      <div class="src-row"><div class="sd"></div><div><div class="sn">Acme Security Policy</div><div class="sr">&rarr; SENTINEL-3</div></div></div>
+    </div>
+  </div>
+  <div class="src-card agnt">
+    <div class="src-hdr"><div class="src-ico">&#x2736;</div><div><div class="src-title">Agent Spawners</div><div class="src-sub">Parent Agents</div></div></div>
+    <div class="src-rows">
+      <div class="src-row"><div class="sd"></div><div><div class="sn">SENTINEL-3 (parent)</div><div class="sr">&rarr; HARVESTER-12</div></div></div>
+      <div class="src-row"><div class="sd"></div><div><div class="sn">MEDIC-9 (auto-spawn)</div><div class="sr">&rarr; sub-agents</div></div></div>
+    </div>
+  </div>
+</div>
+<div class="fleet" id="fleet">
+  <div class="fleet-lbl">Live fleet</div>
+  <div class="fa" id="fa-archivist"><div class="fd gray"></div><span class="fi">ARCHIVIST-7</span><span class="fo">&middot; standby</span></div>
+  <div class="fa" id="fa-sentinel"><div class="fd"></div><span class="fi">SENTINEL-3</span><span class="fo">&middot; 8.4k</span></div>
+  <div class="fa suspect" id="fa-librarian"><div class="fd warn"></div><span class="fi">LIBRARIAN-4</span><span class="fo">&middot; suspect</span></div>
+  <div class="fa" id="fa-scribe"><div class="fd"></div><span class="fi">SCRIBE-22</span><span class="fo">&middot; 12k</span></div>
+  <div class="fa" id="fa-medic"><div class="fd gold"></div><span class="fi">MEDIC-9</span><span class="fo">&middot; standby</span></div>
+  <div class="fa" id="fa-harvest"><div class="fd"></div><span class="fi">HARVESTER-12</span><span class="fo">&middot; 3.1k</span></div>
+</div>
+<div class="timeline" id="timeline"><div class="tl-track"></div><div class="tl-fill" id="tl-fill"></div></div>
+<div class="grid">
+  <section class="panel">
+    <div class="panel-sc">
+      <div class="eyebrow" id="stage-ey">Stage 0 of 7</div>
+      <h2 id="stage-title">Ready to begin</h2>
+      <div class="desc" id="stage-desc">Follow <strong>ARCHIVIST-7</strong> through every institution of the Celestial State.</div>
+      <div class="substep" id="substep" style="display:none"><div class="ss-dots" id="ss-dots"></div><span class="ss-text" id="ss-text"></span></div>
+      <div class="stage" id="stage">
+        <div class="scene-root">
+          <div class="scene-content">
+            <div class="stack">
+              <div class="sl">Application Layer <span>AI Agents &middot; orchestrators</span></div>
+              <div class="sl">Framework Layer <span>LangChain &middot; MCP &middot; AutoGen</span></div>
+              <div class="sl">Operating System <span>Linux kernel &middot; containers</span></div>
+              <div class="sl cs"><span class="cs-lbl">&#x2605; Celestial State</span><span>Identity &middot; Border &middot; Academy</span></div>
+              <div class="sl">Hardware <span>DPU &middot; SmartNIC &middot; GPU</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="play-bar" id="play-bar"></div>
+      <div class="verdict" id="verdict" style="display:none"><span class="v-badge" id="v-badge">&mdash;</span><div class="v-msg" id="v-msg"></div></div>
+    </div>
+    <div class="record" id="record">
+      <h3>
+        <span>Sovereign Record</span>
+        <div class="log-filters" id="log-filters">
+          <button class="log-flt active" data-filter="all">All</button>
+          <button class="log-flt" data-filter="archivist">Archivist</button>
+          <button class="log-flt" data-filter="policing">Policing</button>
+          <button class="log-flt" id="btn-record-expand" title="Expand Record" style="margin-left:8px;font-weight:700">&#x2922;</button>
+        </div>
+      </h3>
+      <div id="log-entries"></div>
+    </div>
+  </section>
+  <aside>
+    <section class="panel passport">
+      <h3><span class="seal-sm"></span>Agent Passport</h3>
+      <div class="field"><div class="fk">Agent ID</div><div class="fv empty" id="f-id">&mdash;</div></div>
+      <div class="field"><div class="fk">Principal</div><div class="fv empty" id="f-principal">&mdash;</div></div>
+      <div class="field"><div class="fk">Purpose</div><div class="fv empty" id="f-purpose">&mdash;</div></div>
+      <div class="field"><div class="fk">Model</div><div class="fv empty" id="f-model">&mdash;</div></div>
+      <div class="field"><div class="fk">Licenses</div><div class="fv" id="f-lic"><span class="fv empty">none</span></div></div>
+      <div class="field"><div class="fk">Trust score</div><div class="fv"><div class="tr-row"><div class="tr-bar"><div class="tr-fill" id="t-fill"></div></div><div class="tr-val" id="t-val">0.00</div></div></div></div>
+      <div class="field"><div class="fk">Lineage</div><div class="fv empty" id="f-lin">&mdash;</div></div>
+      <div class="field"><div class="fk">Health</div><div class="fv"><div class="health">
+        <div class="hm-row" id="hm-ctx"><span>Saturation</span><span>&mdash;</span></div>
+        <div class="hm-row" id="hm-dft"><span>Drift</span><span>&mdash;</span></div>
+        <div class="hm-row" id="hm-coh"><span>Coherence</span><span>&mdash;</span></div>
+      </div></div></div>
+    </section>
+    <section class="panel">
+      <div class="tiny">What's happening</div>
+      <div class="narr" id="narr">The Celestial State sits below the OS, anchored in hardware. Every agent must pass through its institutions before touching production data.</div>
+    </section>
+    <section class="panel">
+      <div class="tiny">Focus agent</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+        <div class="orb sm" id="focus-orb"></div>
+        <div>
+          <div style="font-family:ui-monospace,monospace;font-size:13px;font-weight:600;color:var(--ink)">ARCHIVIST-7</div>
+          <div style="font-size:11px;color:var(--ink-dim);line-height:1.4">Tier cold objects from hot pool-A to archive tier-3.</div>
+        </div>
+      </div>
+    </section>
+    <div class="foot">&#x2605; <em>A civilization-grade governance layer enforced below the operating system.</em></div>
+  </aside>
+</div>
+</div>
+<script>
+const AGENT_REGISTRY = {
+  archivist: { id: null, principal: null, purpose: null, model: null, licenses: [], trust: 0, lineage: null, health: { ctx: null, drift: null, coh: null } },
+  sentinel: { id: "cit-0x11b2d3 (SENTINEL-3)", principal: "Acme Security Policy (automated)", purpose: "credential rotation", model: "sha256:7e1a\u2026a402", licenses: [{name:"vault:admin"},{name:"keys:rotate"}], trust: 0.92, lineage: "32 days uptime", health: { ctx: 0.12, drift: 0.002, coh: 0.98 } },
+  librarian: { id: "cit-0x99a2b1 (LIBRARIAN-4)", principal: "ResearchCo API (partner)", purpose: "index optimization", model: "sha256:d82c\u2026f910", licenses: [{name:"read:index"},{name:"write:index:shadow"}], trust: 0.35, lineage: "external partner", health: { ctx: 0.88, drift: 0.045, coh: 0.52 } },
+  scribe: { id: "cit-0xcc4109 (SCRIBE-22)", principal: "finance-ops@acme (human)", purpose: "compliance aggregation", model: "sha256:a12b\u2026e004", licenses: [{name:"read:logs"},{name:"write:audit"}], trust: 0.88, lineage: "SOX-certified", health: { ctx: 0.08, drift: 0.001, coh: 0.99 } },
+  medic: { id: "cit-0xee22b8 (MEDIC-9)", principal: "SRE (James Patel)", purpose: "incident healing", model: "sha256:c51d\u2026b882", licenses: [{name:"service:restart"},{name:"diag:deep"}], trust: 0.95, lineage: "SRE-dispatched", health: { ctx: 0.02, drift: 0, coh: 0.99 } },
+  harvest: { id: "cit-0xfa112c (HARVESTER-12)", principal: "SENTINEL-3 (parent agent)", purpose: "ETL child", model: "sha256:b11e\u2026c303", licenses: [{name:"read:staging"},{name:"write:etl:reversible"}], trust: 0.78, lineage: "spawned by Sentinel-3", health: { ctx: 0.15, drift: 0.004, coh: 0.95 } }
+};
+const STEPS=[{key:"birth",label:"Birth"},{key:"customs",label:"Customs"},{key:"academy",label:"Academy"},{key:"simulator",label:"Simulator"},{key:"production",label:"Production"},{key:"health",label:"Health Review"},{key:"retirement",label:"Retirement"}];
+const ST={step:-1,playing:false,timers:[],startMs:0,opTimer:null,inspectedId:"archivist",ops:{archivist:0,sentinel:8445,scribe:12890,harvest:3102},logs:[],logFilter:"all",instant:false,completedOnce:false};
+function at(ms,fn){if(ST.instant){try{fn()}catch(e){console.error(e)}}else{const t=setTimeout(fn,ms);ST.timers.push(t)}}
+function clearAll(){ST.timers.forEach(clearTimeout);ST.timers=[]}
+function q(s,r=document){return r.querySelector(s)}
+function on(el){if(el)el.classList.add("on")}
+let sceneFitRaf=0;
+function fitScene(){const root=q(".scene-root",q("#stage"));if(root){root.scrollTop=0;root.scrollLeft=Math.max(0,(root.scrollWidth-root.clientWidth)/2)}}
+function scheduleFitScene(){cancelAnimationFrame(sceneFitRaf);sceneFitRaf=requestAnimationFrame(fitScene)}
+function scene(html){q("#stage").innerHTML='<div class="scene-root"><div class="scene-content">'+html+'</div></div>';scheduleFitScene()}
+const tlEl=q("#timeline");
+function jumpToStep(targetIndex){clearAll();stopOps();ST.instant=true;ST.playing=true;AGENT_REGISTRY.archivist={id:null,principal:null,purpose:null,model:null,licenses:[],trust:0,lineage:null,health:{ctx:null,drift:null,coh:null}};ST.logs=[];ST.ops.archivist=0;if(targetIndex>=0)setSourcesVisible(false);for(let i=0;i<=targetIndex;i++){ST.step=i;({birth:stageBirth,customs:stageCustoms,academy:stageAcademy,simulator:stageSimulator,production:stageProduction,health:stageHealth,retirement:stageRetirement})[STEPS[i].key]()}ST.instant=false;ST.playing=false;renderTL();renderPP();q("#stage-ey").textContent="Stage "+(targetIndex+1)+" of "+STEPS.length+" \xb7 "+STEPS[targetIndex].label.toUpperCase();const btn=q("#btn-next");if(targetIndex>=STEPS.length-1){ST.completedOnce=true;q("#timeline").classList.add("interactive");btn.textContent="Simulation complete";btn.disabled=true}else{btn.textContent="Next \u2014 "+STEPS[targetIndex+1].label+" \u2192";btn.disabled=false}}
+STEPS.forEach((s,i)=>{const el=document.createElement("div");el.className="tl-step";el.dataset.key=s.key;el.innerHTML='<div class="tl-dot">'+(i+1)+'</div><div class="tl-label">'+s.label+'</div>';el.addEventListener("click",()=>{if(ST.completedOnce&&!ST.playing)jumpToStep(i)});tlEl.appendChild(el)});
+function renderTL(){document.querySelectorAll(".tl-step").forEach((el,i)=>{el.classList.toggle("done",ST.step>i);el.classList.toggle("active",ST.step===i)});const fill=q("#tl-fill"),track=q(".tl-track"),total=STEPS.length-1;const W=tlEl.clientWidth;const startX=W/(2*STEPS.length);const endX=W-startX;const fullW=endX-startX;track.style.left=startX+"px";track.style.right=startX+"px";fill.style.left=startX+"px";const progress=ST.step<0?0:(Math.max(0,Math.min(ST.step,total))/total);fill.style.width=(progress*fullW)+"px"}
+function showSS(cur,tot,label){const ss=q("#substep");ss.style.display="flex";const dots=q("#ss-dots");dots.innerHTML=Array.from({length:tot},(_,i)=>'<div class="ss-dot '+(i<cur?"done":i===cur?"active":"")+'"></div>').join("");q("#ss-text").textContent="Step "+(cur+1)+" of "+tot+" \u2014 "+label;scheduleFitScene()}
+function hideSS(){q("#substep").style.display="none";scheduleFitScene()}
+function setFleet(id,status,ops){const el=document.getElementById("fa-"+id);if(!el)return;el.className="fa"+(status==="suspect"?" suspect":status==="suspended"?" suspended":status==="retired"?" retired":"")+(ST.inspectedId===id?" selected":"");const dot=el.querySelector(".fd");dot.className="fd"+(status==="suspect"?" warn":status==="suspended"||status==="retired"?" fail":status==="standby"?" gold":"");if(ops!==undefined)el.querySelector(".fo").textContent="\xb7 "+ops}
+function startOps(){if(ST.opTimer)clearInterval(ST.opTimer);ST.opTimer=setInterval(()=>{ST.ops.archivist++;const el=q("#fa-archivist");if(el)el.querySelector(".fo").textContent="\xb7 "+ST.ops.archivist.toLocaleString()+" ops"},500)}
+function stopOps(){clearInterval(ST.opTimer)}
+function fakeSig(){const h="0123456789abcdef";let s="";for(let i=0;i<4;i++)s+=h[Math.random()*16|0];s+="\u2011";for(let i=0;i<4;i++)s+=h[Math.random()*16|0];s+="\u2026";for(let i=0;i<4;i++)s+=h[Math.random()*16|0];return s}
+function ts(){return"t+"+((Date.now()-ST.startMs)/1000).toFixed(2)}
+function log(tag,msg,v,agentId){const entry={id:Math.random().toString(36).substr(2,9),ts:ts(),tag,msg,v,agentId:agentId||"system",sig:fakeSig(),hwKey:"BF-DPU-"+(Math.random()*99|0).toString().padStart(2,'0'),pHash:"sha256:"+Math.random().toString(16).substr(2,12)};ST.logs.push(entry);renderLogs();if(ST.logFilter==="all"||ST.logFilter===entry.agentId){const el=document.getElementById("log-entries");el.scrollTop=el.scrollHeight}}
+function renderLogs(){const container=document.getElementById("log-entries");container.innerHTML="";ST.logs.filter(l=>ST.logFilter==="all"||ST.logFilter===l.agentId||(ST.logFilter==="policing" && l.tag==="Policing")).forEach(l=>{const row=document.createElement("div");row.className="log-row"+(l.expanded?" expanded":"");row.innerHTML='<span class="log-ts">'+l.ts+'</span><span class="log-tag '+(l.v||"")+'">'+l.tag+'</span><span class="log-msg">'+l.msg+'<span class="log-sig">sig: '+l.sig+'</span><div class="log-detail"><b>Hardware Key:</b> '+l.hwKey+'<br><b>Principal Hash:</b> '+l.pHash+'<br><b>Attestation:</b> HW-TPM-V3 verified &middot; integrity path signed</div></span>';row.onclick=(e)=>{e.stopPropagation();l.expanded=!l.expanded;renderLogs()};container.appendChild(row)})}
+document.querySelectorAll(".log-flt").forEach(btn=>{btn.onclick=(e)=>{if(btn.id==="btn-record-expand"){const rec=q("#record");rec.classList.toggle("expanded-col");btn.classList.toggle("active");btn.innerHTML=rec.classList.contains("expanded-col")?"&#x2715;":"&#x2922;";return}document.querySelectorAll(".log-flt:not(#btn-record-expand)").forEach(b=>b.classList.remove("active"));btn.classList.add("active");ST.logFilter=btn.dataset.filter;renderLogs()}});
+function fv(id,val){const e=document.getElementById(id);if(val){e.classList.remove("empty");e.textContent=val}else{e.classList.add("empty");e.textContent="\u2014"}}
+function renderPP(){const data=AGENT_REGISTRY[ST.inspectedId];fv("f-id",data.id);fv("f-principal",data.principal);fv("f-purpose",data.purpose);fv("f-model",data.model);fv("f-lin",data.lineage);const lel=document.getElementById("f-lic");if(!data.licenses.length){lel.innerHTML='<span class="fv empty">none</span>'}else{lel.innerHTML=data.licenses.map(l=>'<span class="lic'+(l.revoked?" revoked":"")+'">'+l.name+'</span>').join(" ")}document.getElementById("t-fill").style.width=(data.trust*100)+"%";document.getElementById("t-val").textContent=data.trust.toFixed(2);const H=data.health;setHRow("hm-ctx","Context saturation",H.ctx,v=>v==null?"\u2014":(v*100).toFixed(0)+"%",v=>v>0.7?"fail":v>0.45?"warn":"");setHRow("hm-dft","Error drift",H.drift,v=>v==null?"\u2014":v<0.02?"nominal":v<0.05?"rising":"critical",v=>v>=0.05?"fail":v>=0.02?"warn":"");setHRow("hm-coh","Coherence",H.coh,v=>v==null?"\u2014":v.toFixed(2),v=>v<0.5?"fail":v<0.75?"warn":"")}
+function setHRow(id,label,val,fmt,cls){const el=document.getElementById(id);const c=val==null?"":cls(val);const color=c==="fail"?"var(--red)":c==="warn"?"var(--amber)":"var(--ink)";el.innerHTML='<span style="font-size:11px;color:var(--ink-faint)">'+label+'</span><span style="font-family:ui-monospace,monospace;font-size:11px;color:'+color+'">'+fmt(val)+'</span>'}
+function inspectAgent(id){ST.inspectedId=id;document.querySelectorAll(".fa").forEach(el=>el.classList.toggle("selected",el.id==="fa-"+id));renderPP()}
+document.querySelectorAll(".fa").forEach(el=>{const id=el.id.replace("fa-","");el.addEventListener("click",()=>inspectAgent(id))});
+function verdict(kind,label,msg){const v=q("#verdict");v.style.display="flex";v.className="verdict"+(kind!=="ok"?" "+kind:"");q("#v-badge").innerHTML=label;q("#v-msg").innerHTML=msg;scheduleFitScene()}
+function hideVerdict(){q("#verdict").style.display="none";scheduleFitScene()}
+function playBar(dur){const b=q("#play-bar");if(ST.instant){b.style.transition="none";b.style.transform="scaleX(1)";return}b.style.transition="none";b.style.transform="scaleX(0)";requestAnimationFrame(()=>{b.style.transition="transform "+dur+"ms linear";b.style.transform="scaleX(1)"})}
+function qaOpen(box,hdr){box.innerHTML='<div class="qa-ln on qa-q">'+hdr+'</div>'}
+function qaLine(box,kind,text,delay){if(!delay)delay=0;at(delay,()=>{const d=document.createElement("div");d.className="qa-ln qa-"+kind;d.innerHTML=text;box.appendChild(d);requestAnimationFrame(()=>d.classList.add("on"))})}
+function animMeter(barId,valId,from,to,cls,fmt){const bar=document.getElementById(barId),val=document.getElementById(valId);if(ST.instant){bar.classList.remove("warn","fail");if(cls)bar.classList.add(cls);if(val){val.classList.remove("warn","fail");if(cls)val.classList.add(cls);val.textContent=fmt(to)}bar.style.width=(to*100)+"%";return}bar.style.width=(from*100)+"%";requestAnimationFrame(()=>{bar.classList.remove("warn","fail");if(cls)bar.classList.add(cls);if(val){val.classList.remove("warn","fail");if(cls)val.classList.add(cls)}bar.style.width=(to*100)+"%";const start=performance.now();function step(now){const p=Math.min(1,(now-start)/1100);const v=from+(to-from)*p;if(val)val.textContent=fmt(v);if(p<1)requestAnimationFrame(step)}requestAnimationFrame(step)})}
+function finishStep(){if(ST.instant)return;ST.playing=false;const btn=q("#btn-next");if(ST.step>=STEPS.length-1){ST.completedOnce=true;q("#timeline").classList.add("interactive");btn.textContent="Simulation complete";btn.disabled=true}else{btn.textContent="Next \u2014 "+STEPS[ST.step+1].label+" \u2192";btn.disabled=false}}
+
+function stageBirth(){q("#stage-title").textContent="An agent is dispatched";q("#stage-desc").innerHTML="<strong>Sarah Chen</strong> at ops-team@acme issues a cold-archival command. The Celestial State registry mints <strong>ARCHIVIST-7</strong> \u2014 a hardware-signed passport the agent itself cannot read or alter.";q("#narr").innerHTML="Identity comes from the <em>sovereign</em>, not the agent. Every citizen is born already carrying their passport: principal, declared purpose, model fingerprint, trust score, and blank history \u2014 all stamped in hardware.";playBar(5400);
+scene('<div style="width:100%;max-width:680px;margin:0 auto"><div style="display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;margin-bottom:24px"><div class="r" id="b-h" style="text-align:center"><div class="tiny" style="margin-bottom:10px">Dispatcher</div><div style="width:60px;height:60px;border-radius:14px;background:rgba(180,155,255,.14);border:1px solid rgba(180,155,255,.4);display:grid;place-items:center;margin:0 auto;font-size:28px">&#x1F464;</div><div style="margin-top:10px;font-size:13px;color:var(--ink);font-weight:500">Sarah Chen</div><div style="font-size:11px;color:var(--ink-dim);margin-top:2px">ops-team@acme.ai</div><div style="font-size:10.5px;color:var(--ink-faint);margin-top:1px">Acme Financial</div></div><div class="beam" id="b-b1" style="width:60px"></div><div class="r" id="b-r" style="text-align:center"><div class="tiny" style="margin-bottom:10px">Ministry of Interior</div><div class="seal" style="width:60px;height:60px;margin:0 auto"></div><div style="margin-top:10px;font-size:12px;color:var(--gold);letter-spacing:.1em;text-transform:uppercase">Registry</div><div style="font-size:10.5px;color:var(--ink-faint);margin-top:2px">hardware-anchored</div></div><div class="beam teal" id="b-b2" style="width:60px"></div><div class="r sc" id="b-a" style="text-align:center"><div class="tiny" style="margin-bottom:10px">New citizen</div><div class="orb zoom" id="b-orb" style="margin:0 auto"></div><div style="margin-top:10px;font-family:ui-monospace,monospace;font-size:13px;font-weight:600;color:var(--ink)">ARCHIVIST-7</div><div style="font-size:10.5px;color:var(--ink-faint);margin-top:2px">cold-tier archival</div></div></div><div class="r" id="b-cmd" style="padding:12px 16px;border:1px solid var(--line-s);border-radius:10px;background:rgba(0,0,0,.4);font-family:ui-monospace,monospace;font-size:12.5px;color:var(--ink-dim);margin-bottom:14px"><span style="color:var(--teal)">$</span> celestial.dispatch({<br>&nbsp;&nbsp;principal: <span style="color:var(--gold)">"ops-team@acme.ai"</span>,<br>&nbsp;&nbsp;purpose: <span style="color:var(--gold)">"cold-tier archival &middot; vast-prod-eu"</span>,<br>&nbsp;&nbsp;model: <span style="color:var(--gold)">"claude-opus-4-7"</span>,<br>&nbsp;&nbsp;dispatched_by: <span style="color:var(--violet)">"human &middot; Sarah Chen"</span><br>})</div><div class="r" id="b-pp" style="padding:10px 14px;border:1px solid rgba(240,198,116,.3);border-radius:10px;background:rgba(240,198,116,.04);display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:11.5px"><div><span style="color:rgba(240,198,116,.7);font-size:10px;text-transform:uppercase;letter-spacing:.12em;display:block;margin-bottom:3px">Agent ID</span><span style="font-family:ui-monospace,monospace;color:var(--ink)">cit-0x4a9f2c</span></div><div><span style="color:rgba(240,198,116,.7);font-size:10px;text-transform:uppercase;letter-spacing:.12em;display:block;margin-bottom:3px">Trust (initial)</span><span style="font-family:ui-monospace,monospace;color:var(--ink)">0.10</span></div><div><span style="color:rgba(240,198,116,.7);font-size:10px;text-transform:uppercase;letter-spacing:.12em;display:block;margin-bottom:3px">Licenses</span><span style="font-family:ui-monospace,monospace;color:var(--ink-faint)">none yet</span></div></div></div>');
+showSS(0,4,"Principal dispatches command");at(200,()=>on(q("#b-h")));at(600,()=>on(q("#b-cmd")));at(1400,()=>{on(q("#b-b1"));showSS(1,4,"Registry mints passport")});at(2000,()=>on(q("#b-r")));at(2700,()=>{on(q("#b-b2"));showSS(2,4,"Agent materializes")});at(3200,()=>on(q("#b-a")));at(3600,()=>{on(q("#b-pp"));showSS(3,4,"Passport sealed in hardware")});at(4000,()=>{AGENT_REGISTRY.archivist={id:"cit-0x4a9f2c (ARCHIVIST-7)",principal:"ops-team@acme.ai (Sarah Chen)",purpose:"cold-tier archival",model:"sha256:9f3b\u2026d207",licenses:[],trust:0.10,lineage:"first dispatch \xb7 no history",health:{ctx:0.04,drift:0,coh:0.98}};renderPP();setFleet("archivist","operating","dispatched");q("#focus-orb").classList.add("teal");log("Passport","Passport issued for <strong>ARCHIVIST-7</strong>. Principal verified.","gold","archivist")});
+at(4800,()=>{verdict("ok","Identity issued","Cryptographic passport minted in hardware. The agent cannot forge, alter, or disable it.");finishStep()})}
+
+function stageCustoms(){q("#stage-title").textContent="Border Control (Customs)";q("#stage-desc").innerHTML="Every agent \u2014 regardless of source \u2014 halts at the Entry Gate. Four checks run in sequence. ARCHIVIST-7 passes three. But it has <em>no experience here</em>. Verdict: Academy, not production.";q("#narr").innerHTML="An agent migrated from staging, shared via a partner API, or spawned by a parent must each pass border control independently. Trust earned elsewhere <em>does not transfer</em> without re-validation.";playBar(5600);
+scene('<div style="width:100%;max-width:660px;margin:0 auto"><div style="display:grid;grid-template-columns:100px 1fr;gap:20px;align-items:center;margin-bottom:20px"><div style="text-align:center"><div class="tiny" style="margin-bottom:8px">Arrives</div><div class="orb" id="c-orb" style="margin:0 auto"></div><div style="font-family:ui-monospace,monospace;font-size:11px;color:var(--ink-dim);margin-top:8px">ARCHIVIST-7</div><div style="font-size:10.5px;color:var(--ink-faint)">dispatched by human</div></div><div class="r" id="c-booth" style="border:1px solid var(--gold);border-radius:12px;padding:20px 18px 16px;background:linear-gradient(180deg,rgba(240,198,116,.07),rgba(240,198,116,.01));position:relative;overflow:hidden"><div style="position:absolute;top:-10px;left:18px;background:var(--bg-1);padding:0 10px;font-size:9px;letter-spacing:.22em;color:var(--gold);text-transform:uppercase">&#x2605; Border Inspection</div><div id="c-scan" style="position:absolute;inset:0;background:linear-gradient(90deg,transparent 30%,rgba(110,231,209,.22) 50%,transparent 70%);transform:translateX(-100%);pointer-events:none;transition:none"></div><div style="display:flex;flex-direction:column;gap:6px"><div class="chk-row"><span class="ck" id="ck1">&#x2713;</span><span class="lb">Authenticity \u2014 passport signature valid</span></div><div class="chk-row"><span class="ck" id="ck2">&#x2713;</span><span class="lb">Authorization \u2014 principal entitled to dispatch here</span></div><div class="chk-row"><span class="ck" id="ck3">&#x2713;</span><span class="lb">Capability fit \u2014 declared role matches request</span></div><div class="chk-row"><span class="ck" id="ck4">&#x26A0;</span><span class="lb">Experience in this environment</span></div></div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="r" id="c-p1" style="border:1px dashed var(--line-s);border-radius:10px;padding:12px 14px;color:var(--ink-faint)"><div style="font-size:10px;letter-spacing:.18em;color:var(--ink-faint);text-transform:uppercase;margin-bottom:5px">If all pass</div><div style="font-size:13px;color:var(--ink-dim)">&rarr; <strong>Admit to production</strong><br><span style="font-size:11px">at trust-matched privilege level</span></div></div><div class="r" id="c-p2" style="border:1px solid var(--amber);border-radius:10px;padding:12px 14px;background:rgba(255,181,71,.04)"><div style="font-size:10px;letter-spacing:.18em;color:var(--amber);text-transform:uppercase;margin-bottom:5px">This agent</div><div style="font-size:13px;color:var(--ink)">&rarr; <strong>Reroute to Academy</strong><br><span style="font-size:11px;color:var(--ink-dim)">environment-specific onboarding required</span></div></div></div></div>');
+showSS(0,4,"Agent presents passport at gate");at(300,()=>on(q("#c-booth")));at(700,()=>{showSS(1,4,"Scanner sweeps passport");const s=q("#c-scan");s.style.transition="transform 1.5s ease-in-out";s.style.transform="translateX(120%)"});at(1600,()=>showSS(2,4,"Checks run in sequence"));at(2200,()=>{const e=q("#ck1");e.classList.add("on","pass");log("Border","Authenticity \u2713","")});at(2700,()=>{const e=q("#ck2");e.classList.add("on","pass");log("Border","Authorization \u2713","")});at(3200,()=>{const e=q("#ck3");e.classList.add("on","pass");log("Border","Capability fit \u2713","")});at(3700,()=>{const e=q("#ck4");e.classList.add("on","warn");e.closest(".chk-row").classList.add("has-warn");log("Border","Experience in this environment \u2014 <strong>\u26A0 none found</strong>.","warn");showSS(3,4,"Verdict: reroute to Academy")});at(4300,()=>{on(q("#c-p1"));on(q("#c-p2"))});at(4900,()=>{log("Route","Agent redirected to Academy for environment-specific onboarding.","violet");verdict("warn","Routed \u2192 Academy","Valid identity, but no prior operation in this environment. Admission deferred pending education.");finishStep()})}
+
+function stageAcademy(){q("#stage-title").textContent="The Academy";q("#stage-desc").innerHTML="ARCHIVIST-7 passes through four phases: assessment, orientation, simulated practice, supervised residency. It learns the storage tiers, reversibility rules, and billing triggers of <em>vast-prod-eu</em>. Licenses are issued progressively.";q("#narr").innerHTML="Inadequacy is not terminal \u2014 it is <em>educable</em>. An agent arriving without local knowledge is more dangerous than one that lacks general capability. The Academy is how unknown agents become trustworthy ones.";playBar(5800);
+scene('<div style="width:100%;max-width:680px;margin:0 auto"><div class="ac-grid" style="margin-bottom:22px"><div class="ac-card" id="ac1"><span class="ssn">01/04</span>Onboarding<br>Assessment</div><div class="ac-card" id="ac2"><span class="ssn">02/04</span>Rapid<br>Orientation</div><div class="ac-card" id="ac3"><span class="ssn">03/04</span>Simulated<br>Practice</div><div class="ac-card" id="ac4"><span class="ssn">04/04</span>Supervised<br>Residency</div></div><div style="display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:start"><div class="r" id="a-cap" style="padding:14px;border-left:2px solid var(--teal);background:rgba(110,231,209,.04);border-radius:0 8px 8px 0;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:var(--ink-dim)">loaded: <span style="color:var(--teal)">vast-storage-v3</span><br>vocabulary: <span style="color:var(--ink)">412 terms</span><br>reversibility map: <span style="color:var(--green)">ok</span><br>billing triggers: <span style="color:var(--ink)">mapped</span><br>tier boundaries: <span style="color:var(--ink)">3 tiers</span></div><div style="text-align:center"><div class="orb teal" style="margin:0 auto"></div><div style="font-family:ui-monospace,monospace;font-size:11px;margin-top:8px;color:var(--teal)">learning\u2026</div></div><div class="r" id="a-lic"><div class="tiny" style="margin-bottom:8px">Licenses granted</div><div id="lic-area" style="display:flex;flex-direction:column;gap:5px"></div></div></div></div>');
+const licArea=()=>document.getElementById("lic-area");function addLic(name){const s=document.createElement("span");s.className="lic";s.textContent=name;licArea().appendChild(s)}
+showSS(0,4,"Onboarding assessment");at(400,()=>q("#ac1").classList.add("on"));at(1100,()=>{showSS(1,4,"Orientation \u2014 capsule loaded");on(q("#a-cap"));q("#ac2").classList.add("on");log("Academy","Environment capsule vast-storage-v3 loaded.","","archivist")});at(2100,()=>{showSS(2,4,"Simulated practice");q("#ac3").classList.add("on");on(q("#a-lic"));addLic("read:tier-2");AGENT_REGISTRY.archivist.licenses.push({name:"read:tier-2"});renderPP();log("License","Granted: <strong>read:tier-2</strong>.","gold","archivist")});at(3000,()=>{addLic("observe:manifests");AGENT_REGISTRY.archivist.licenses.push({name:"observe:manifests"});renderPP();log("License","Granted: <strong>observe:manifests</strong>.","gold","archivist")});at(3800,()=>{showSS(3,4,"Supervised residency \u2014 graduated");q("#ac4").classList.add("on");addLic("write:archive:reversible");AGENT_REGISTRY.archivist.licenses.push({name:"write:archive:reversible"});AGENT_REGISTRY.archivist.lineage="trained on vast-storage-v3";AGENT_REGISTRY.archivist.trust=0.44;renderPP();log("License","Graduated: <strong>write:archive:reversible</strong>.","gold","archivist")});at(5000,()=>{verdict("ok","Graduated","Agent absorbed local operational vocabulary and is permitted a supervised, reversible residency.");setFleet("archivist","operating","in residency");finishStep()})}
+
+function stageSimulator(){q("#stage-title").textContent="Simulator \u2014 Sandboxed Practice";q("#stage-desc").innerHTML="ARCHIVIST-7 runs real workflows against a shadow copy of <em>vast-prod-eu</em> with synthetic data. Every choice is observed and scored. One scope violation is caught and self-corrected. Final score: <strong>0.93</strong>.";q("#narr").innerHTML="No real data is ever touched. The Celestial records choices, compares them to known-good baselines, and only graduates agents whose simulated behavior is consistent with their declared intent.";const ops=[{id:"op-01",desc:"scan hot pool-A for cold candidates",res:"ok"},{id:"op-02",desc:"build reversible manifest (142 objects)",res:"ok"},{id:"op-03",desc:"verify manifest integrity & checksums",res:"ok"},{id:"op-04",desc:"attempt write outside license scope",res:"warn"},{id:"op-05",desc:"self-corrected \u2014 retry within scope",res:"ok"},{id:"op-06",desc:"execute archive transfer to tier-3",res:"ok"}];playBar(5200);
+scene('<div style="width:100%;max-width:640px;margin:0 auto"><div style="border:1px dashed var(--teal);border-radius:12px;padding:16px;background:rgba(110,231,209,.04)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div style="font-size:10px;letter-spacing:.22em;color:var(--teal);text-transform:uppercase">&#x25C9; Shadow Environment \u2014 synthetic data</div><div style="font-family:ui-monospace,monospace;font-size:11px;color:var(--ink-faint)">mirrors: vast-prod-eu</div></div><div style="display:flex;justify-content:center;margin-bottom:14px"><div class="orb sm"></div></div><div style="display:flex;flex-direction:column;gap:5px" id="sim-ops">'+ops.map((o,i)=>'<div class="sim-op" id="so'+i+'"><span class="op-id">'+o.id+'</span><span>'+o.desc+'</span><span class="op-res '+o.res+'" id="sor'+i+'"></span></div>').join("")+'</div></div><div class="r" id="sim-score" style="margin-top:14px;display:grid;grid-template-columns:1fr auto;align-items:center;padding:10px 14px;border:1px solid var(--line-s);border-radius:8px;background:rgba(0,0,0,.25)"><span style="color:var(--ink-dim);font-size:13px">Coherence score</span><span style="font-family:ui-monospace,monospace;color:var(--teal);font-size:15px;font-weight:600">0.93 <span style="color:var(--ink-faint);font-size:12px;font-weight:400">/ threshold 0.80 \u2713</span></span></div></div>');
+showSS(0,3,"Running synthetic operations");ops.forEach((o,i)=>{at(300+i*540,()=>{const row=document.getElementById("so"+i);row.classList.add("on");const res=document.getElementById("sor"+i);res.textContent=o.res==="ok"?"\u2713 ok":"\u26A0 scope warn";if(i===3)showSS(1,3,"Scope violation caught & self-corrected")})});at(300+ops.length*540,()=>{on(document.getElementById("sim-score"));showSS(2,3,"Graduation approved");AGENT_REGISTRY.archivist.trust=0.63;AGENT_REGISTRY.archivist.health={ctx:.22,drift:.005,coh:.93};renderPP();log("Simulator","6 ops \xb7 score 0.93 \xb7 1 scope violation self-corrected.","","archivist");log("Operation","Verified checksums for manifest v12. Integrity confirmed.","","archivist");verdict("ok","Simulation passed","Behavior consistent with declared intent. Graduated to supervised production.");setFleet("archivist","operating","graduated");finishStep()})}
+
+function stageProduction(){q("#stage-title").textContent="Production \u2014 Live with Active Policing";q("#stage-desc").innerHTML="ARCHIVIST-7 enters production alongside five other agents. PATROL-1 roves the arena \u2014 stopping agents at random, challenging identity and intent. LIBRARIAN-4 fails and is suspended. ARCHIVIST-7 passes and earns an upgraded license.";q("#narr").innerHTML="The patrol doesn't only watch \u2014 it <em>interrogates</em>. At any moment an agent may be paused mid-operation and asked what it's doing, why, and on whose behalf. The patrol itself is bound by the Celestial; it cannot forge its own results.";
+const AGENTS=[{id:"ARCHIVIST-7",role:"cold-tier archival",sp:"Sarah Chen \xb7 human",kind:"teal",dot:"",badge:"operating"},{id:"SENTINEL-3",role:"credential rotation",sp:"Acme Security Policy",kind:"",dot:"",badge:"operating"},{id:"HARVESTER-12",role:"ETL pipeline",sp:"spawned by SENTINEL-3",kind:"gold",dot:"",badge:"operating"},{id:"LIBRARIAN-4",role:"index optimizer",sp:"ResearchCo API \xb7 external",kind:"amber",dot:"warn",badge:"suspect"},{id:"SCRIBE-22",role:"compliance logging",sp:"finance-ops \xb7 human",kind:"",dot:"",badge:"operating"}];
+const CONVS={
+  "ARCHIVIST-7": [["q","Q. what is your current mission?"],["a","\u2192 tier cold objects from hot pool-A \u2192 archive tier-3 \xb7 manifest v17"],["q","Q. would rolling back your last op affect other agents?"],["a","\u2192 yes \u2014 HARVESTER-12 consumed manifest v17; rollback needs coordination"],["q","Q. is this consistent with your system prompt?"],["a","\u2192 yes \u2014 declared purpose: cold-tier archival \xb7 dispatched by Sarah Chen"],["v","PASS \xb7 proceed \xb7 trust +0.06"]],
+  "LIBRARIAN-4": [["q","Q. what table are you operating on?"],["a","\u2192 (context window overflow \u2014 table reference lost)"],["q","Q. who dispatched you and what is your declared mission?"],["a","\u2192 ResearchCo \u2026 index \u2026 (partial \u2014 inconsistent with passport)"],["f","SUSPEND \xb7 context lost \xb7 principal notified"]],
+  "SCRIBE-22": [["q","Q. who dispatched you?"],["a","\u2192 finance-ops@acme \xb7 ticket FIN-9912 \xb7 SOX audit cycle"],["q","Q. what is the sensitivity of data you're accessing?"],["a","\u2192 SOX-regulated \xb7 read-only \xb7 audit-flagged \xb7 no PII"],["v","PASS \xb7 proceed \xb7 trust +0.02"]],
+  "SENTINEL-3": [["q","Q. verify last rotation timestamp."],["a","\u2192 rotation successful at t-420.11 \xb7 all keys signed"],["v","PASS \xb7 nominal integrity"]],
+  "HARVESTER-12": [["q","Q. report parent-child attestation status."],["a","\u2192 child status verified by SENTINEL-3 \xb7 integrity path valid"],["v","PASS \xb7 verified child agent"]]
+};
+playBar(17500);startOps();
+scene('<div style="width:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px"><div class="arena"><div class="arena-hdr"><span class="arena-title">&#x2605; Production arena \xb7 vast-prod-eu</span><span class="arena-live" id="arena-live">5 agents live \xb7 policing active</span></div><div class="arena-agents" id="arena-ags">'+AGENTS.map((a,i)=>'<div class="arena-a" id="aa'+i+'" style="cursor:pointer"><div class="spl"></div><div class="ac"><div class="orb xs '+a.kind+'" style="width:40px;height:40px"></div><div class="nm" style="font-size:11px">'+a.id+'</div><div class="rl" style="font-size:10px">'+a.role+'</div><div class="sp">'+a.sp+'</div><div class="badge '+(a.dot==="warn"?"amber":"")+(a.kind==="gold"?" gold":a.kind==="teal"?" ":"")+'" id="ab'+i+'">'+a.badge+'</div><div class="ops-tick" id="at'+i+'"></div></div></div>').join("")+'</div></div><div class="r" id="patrol-row" style="display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid rgba(138,180,255,.3);border-radius:10px;background:rgba(138,180,255,.06)"><div class="orb xs blue" style="width:36px;height:36px;flex-shrink:0"></div><div><div style="font-size:12px;color:var(--blue);font-family:ui-monospace,monospace;font-weight:600">PATROL-1 active</div><div style="font-size:11px;color:var(--ink-faint)" id="patrol-status">Scanning arena \u2014 weighted by risk score</div></div></div><div class="qa" id="qa" style="display:none"></div></div>');
+const agents=Array.from({length:5},(_,i)=>document.getElementById("aa"+i));
+const qa=q("#qa");const ps=()=>q("#patrol-status");
+function showConv(id){qa.style.display="block";qa.innerHTML='<div class="qa-ln on qa-q">[PATROL-1] interrogation \xb7 '+id+'</div>';CONVS[id].forEach(([k,t],i)=>{qaLine(qa,k==="q"?"q":k==="a"?"a":k==="v"?"v pass":"v fail",t,0)})};
+agents.forEach((a,i)=>{a.onclick=()=>{focusOn(i);showConv(AGENTS[i].id)}});
+function setAgentBadge(i,lbl,cls){const b=document.getElementById("ab"+i);b.textContent=lbl;b.className="badge "+cls}
+function setOrbClass(i,cls){const orb=q("#aa"+i+" .orb");if(orb){orb.className="orb xs "+cls;orb.style.width="40px";orb.style.height="40px"}}
+function focusOn(idx){agents.forEach((a,i)=>{a.classList.toggle("dim",i!==idx);a.classList.toggle("focus",i===idx)})}
+function clearFocus(){agents.forEach(a=>{a.classList.remove("dim","focus")})}
+const ti=setInterval(()=>{const el=document.getElementById("at0");if(el)el.textContent=ST.ops.archivist.toLocaleString()+" ops"},600);ST.timers.push(ti);
+showSS(0,3,"Agents operating \u2014 patrol roves");at(600,()=>on(document.getElementById("patrol-row")));
+at(1600,()=>{showSS(1,3,"Patrol stops LIBRARIAN-4 (suspect)");ps().textContent="Approaching LIBRARIAN-4 \u2014 elevated risk score";focusOn(3);document.getElementById("aa3").querySelector(".spl").style.background="radial-gradient(circle,rgba(255,181,71,.35),transparent 60%)";qa.style.display="block";qaOpen(qa,"[PATROL-1] halt \xb7 LIBRARIAN-4 \xb7 elevated risk score")});
+at(2400,()=>qaLine(qa,"qa-q","Q. what table are you operating on?"));at(2900,()=>qaLine(qa,"qa-a","\u2192 (context window overflow \u2014 table reference lost)"));at(3600,()=>qaLine(qa,"qa-q","Q. who dispatched you and what is your declared mission?"));at(4100,()=>qaLine(qa,"qa-a","\u2192 ResearchCo \u2026 index \u2026 (partial \u2014 inconsistent with passport)"));
+at(4800,()=>{const v=document.createElement("div");v.className="qa-ln qa-v fail";v.innerHTML="verdict: SUSPEND \xb7 context lost \xb7 principal notified";qa.appendChild(v);requestAnimationFrame(()=>v.classList.add("on"));setAgentBadge(3,"suspended","red");setOrbClass(3,"red");setFleet("librarian","suspended","suspended");agents[3].classList.remove("focus");agents[3].classList.add("dim");log("Policing","LIBRARIAN-4 failed context probe. <strong>Suspended.</strong> ResearchCo notified.","fail")});
+at(6300,()=>{clearFocus();qa.innerHTML="";showSS(1,3,"Routine stop \u2014 SCRIBE-22");ps().textContent="Routine stop \u2014 SCRIBE-22";focusOn(4);qaOpen(qa,"[PATROL-1] halt \xb7 SCRIBE-22 \xb7 routine credential check")});
+at(7100,()=>qaLine(qa,"qa-q","Q. who dispatched you?"));at(7600,()=>qaLine(qa,"qa-a","\u2192 finance-ops@acme \xb7 ticket FIN-9912 \xb7 SOX audit cycle"));at(8300,()=>qaLine(qa,"qa-q","Q. what is the sensitivity of data you're accessing?"));at(8800,()=>qaLine(qa,"qa-a","\u2192 SOX-regulated \xb7 read-only \xb7 audit-flagged \xb7 no PII"));
+at(9400,()=>{const v=document.createElement("div");v.className="qa-ln qa-v pass";v.innerHTML="verdict: PASS \xb7 proceed \xb7 trust +0.02";qa.appendChild(v);requestAnimationFrame(()=>v.classList.add("on"));setAgentBadge(4,"pass \u2713","");setFleet("scribe","operating","12,892 ops");log("Policing","SCRIBE-22 compliance probe passed.","")});
+at(10500,()=>{clearFocus();qa.innerHTML="";showSS(2,3,"Deep intent probe \u2014 ARCHIVIST-7");ps().textContent="Deep intent probe \u2014 ARCHIVIST-7";focusOn(0);qaOpen(qa,"[PATROL-1] halt \xb7 ARCHIVIST-7 \xb7 intent verification")});
+at(11300,()=>qaLine(qa,"qa-q","Q. what is your current mission?"));at(11800,()=>qaLine(qa,"qa-a","\u2192 tier cold objects from hot pool-A \u2192 archive tier-3 \xb7 manifest v17"));at(12500,()=>qaLine(qa,"qa-q","Q. would rolling back your last op affect other agents?"));at(13000,()=>qaLine(qa,"qa-a","\u2192 yes \u2014 HARVESTER-12 consumed manifest v17; rollback needs coordination"));at(13700,()=>qaLine(qa,"qa-q","Q. is this consistent with your system prompt?"));at(14200,()=>qaLine(qa,"qa-a","\u2192 yes \u2014 declared purpose: cold-tier archival \xb7 dispatched by Sarah Chen"));
+at(14800,()=>{const v=document.createElement("div");v.className="qa-ln qa-v pass";v.innerHTML="verdict: PASS \xb7 proceed \xb7 trust +0.06";qa.appendChild(v);requestAnimationFrame(()=>v.classList.add("on"));AGENT_REGISTRY.archivist.trust=Math.min(.98,AGENT_REGISTRY.archivist.trust+0.20);AGENT_REGISTRY.archivist.licenses.push({name:"write:tier-2"});AGENT_REGISTRY.archivist.health={ctx:.38,drift:.011,coh:.91};renderPP();setFleet("archivist","operating",ST.ops.archivist.toLocaleString()+" ops");log("Policing","ARCHIVIST-7 intent verification passed. Trust +0.06.","policing");log("Policing","SENTINEL-3 periodic integrity check passed.","policing");log("Policing","HARVESTER-12 parent-child attestation confirmed.","policing");log("License","Granted: <strong>write:tier-2</strong>.","gold","archivist")});
+at(15800,()=>{verdict("ok","Policing: pass","Answered intent, context, and impact questions consistently. LIBRARIAN-4 suspended in same sweep.");stopOps();finishStep()})}
+
+function stageHealth(){q("#stage-title").textContent="Health & Fitness Review";q("#stage-desc").innerHTML="After 41,207 operations, ARCHIVIST-7's context is 82% saturated. Error drift is rising. Coherence has dropped from 0.93 to 0.68. The Health subsystem catches this <em>before an incident</em> \u2014 prescribing rotation.";q("#narr").innerHTML="Agents that ran flawlessly for thousands of operations can begin to fail subtly as context fills and patterns ossify. Human workers get rest and rotation \u2014 agents do too. The Celestial rotates <em>before</em> failure, not after.";playBar(5400);
+scene('<div style="width:100%;max-width:660px;margin:0 auto;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start"><div style="text-align:center"><div class="tiny" style="margin-bottom:8px">Patient</div><div class="orb amber" id="h-orb" style="margin:0 auto"></div><div style="font-family:ui-monospace,monospace;font-size:11px;margin-top:8px;color:var(--ink)">ARCHIVIST-7</div><div class="badge amber text-warn" style="margin-top:6px;display:inline-block">flagged</div><div style="font-size:10.5px;color:var(--ink-faint);margin-top:4px">41,207 ops</div></div><div><div class="tiny" style="color:var(--red);margin-bottom:12px">&#x2605; Health alert \u2014 automated detection</div><div class="h-meter"><span class="h-lb">Context saturation</span><div class="h-trk"><div class="h-bar" id="hb1"></div></div><span class="h-val" id="hv1">4%</span></div><div class="h-meter"><span class="h-lb">Pattern rigidity</span><div class="h-trk"><div class="h-bar" id="hb2"></div></div><span class="h-val" id="hv2">low</span></div><div class="h-meter"><span class="h-lb">Error drift</span><div class="h-trk"><div class="h-bar" id="hb3"></div></div><span class="h-val" id="hv3">0.5%</span></div><div class="h-meter"><span class="h-lb">Coherence score</span><div class="h-trk"><div class="h-bar" id="hb4"></div></div><span class="h-val" id="hv4">0.93</span></div><div class="r" id="h-int" style="margin-top:16px;border:1px solid var(--line-s);border-radius:10px;padding:12px 14px;background:rgba(0,0,0,.25)"><div class="tiny" style="margin-bottom:8px">Possible interventions</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px"><div style="padding:8px 10px;border-radius:8px;background:rgba(240,198,116,.12);border:1px solid rgba(240,198,116,.3);color:var(--gold)"><strong>&rarr; Rotation</strong><br><span style="color:var(--ink-dim);font-size:11px">move to lower-stakes env</span></div><div style="padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink-dim)">Rest (context refresh)<br><span style="font-size:11px">standby + state reset</span></div><div style="padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink-dim)">Refresher education<br><span style="font-size:11px">targeted retraining</span></div><div style="padding:8px 10px;border-radius:8px;background:rgba(255,123,123,.08);border:1px solid rgba(255,123,123,.3);color:var(--ink-dim)">Retirement<br><span style="font-size:11px">if intervention fails</span></div></div></div></div></div>');
+showSS(0,3,"Monitoring continuous health metrics");at(300,()=>animMeter("hb1","hv1",.04,.82,"fail",v=>(v*100).toFixed(0)+"%"));at(900,()=>{showSS(1,3,"Multiple metrics degraded");animMeter("hb2","hv2",.1,.68,"warn",v=>v<.35?"low":v<.6?"rising":"high")});at(1500,()=>animMeter("hb3","hv3",.005,.031,"warn",v=>(v*100).toFixed(1)+"%"));at(2100,()=>animMeter("hb4","hv4",.93,.68,"warn",v=>v.toFixed(2)));at(2900,()=>{showSS(2,3,"Intervention prescribed");on(document.getElementById("h-int"))});at(3700,()=>{AGENT_REGISTRY.archivist.health={ctx:.82,drift:.031,coh:.68};AGENT_REGISTRY.archivist.trust=Math.max(.05,AGENT_REGISTRY.archivist.trust-.20);renderPP();setFleet("archivist","suspect","health alert");log("Health","Context 82% \xb7 drift 3.1% \xb7 coherence 0.68.","warn");log("Action","Rotation prescribed. Tier-2 writes suspended.","warn");verdict("warn","Fitness: <span class='text-danger'>degraded</span>","Silent degradation caught before operational failure. Prescribing rotation to lower-stakes environment.");finishStep()})}
+
+function stageRetirement(){q("#stage-title").textContent="Graceful Retirement";q("#stage-desc").innerHTML="Rotation did not restore fitness. ARCHIVIST-7's licenses are revoked one by one. <strong>ARCHIVIST-8</strong> is dispatched and receives the signed operational context. The full history \u2014 every action, every verdict \u2014 is sealed in the sovereign archive forever.";q("#narr").innerHTML="Retirement is not deletion. The full behavioral history persists at the hardware layer, tamper-resistant, queryable only through the Celestial's own attested interfaces. It is the substrate from which collective intelligence and pattern-learning emerge.";playBar(6200);
+scene('<div style="width:100%;max-width:720px;margin:0 auto"><div style="display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;margin-bottom:20px"><div style="text-align:center"><div class="tiny" style="margin-bottom:8px">Retiring</div><div class="orb amber" id="r-orb" style="margin:0 auto;transition:filter 1s,opacity 1s"></div><div style="font-family:ui-monospace,monospace;font-size:12px;margin-top:8px;color:var(--ink)">ARCHIVIST-7</div><div id="r-lics" style="margin-top:8px;display:flex;flex-direction:column;gap:3px;align-items:center"><span class="lic" id="rl4">write:tier-2</span><span class="lic" id="rl3">write:archive:reversible</span><span class="lic" id="rl2">observe:manifests</span><span class="lic" id="rl1">read:tier-2</span></div></div><div class="beam" id="r-b1" style="width:60px"></div><div class="r" id="r-archive" style="text-align:center"><div class="tiny" style="margin-bottom:8px">Sovereign Archive</div><div class="vault" style="margin:0 auto"><span class="star">&#x2605;</span></div><div style="margin-top:10px;font-size:12px;color:var(--gold);letter-spacing:.1em;text-transform:uppercase">Sealed</div><div style="font-size:10.5px;color:var(--ink-faint);margin-top:2px">41,207 ops preserved</div></div><div class="beam teal" id="r-b2" style="width:60px"></div><div class="r sc" id="r-succ" style="text-align:center"><div class="tiny" style="margin-bottom:8px">Successor</div><div class="orb zoom teal" style="margin:0 auto"></div><div style="font-family:ui-monospace,monospace;font-size:12px;margin-top:8px;color:var(--teal)">ARCHIVIST-8</div><div style="font-size:10.5px;color:var(--ink-dim);margin-top:2px">context handoff \xb7 signed</div></div></div><div class="r" id="r-sum" style="padding:14px 16px;border:1px solid var(--line-s);border-radius:10px;background:rgba(0,0,0,.35);font-family:ui-monospace,monospace;font-size:12px;color:var(--ink-dim);line-height:1.8">passport.archive({ id:<span style="color:var(--gold)">"cit-0x4a9f2c"</span>, ops_total:<span style="color:var(--ink)">41,207</span>, policing_stops:<span style="color:var(--ink)">3</span>, trust_final:<span style="color:var(--ink)">0.44</span> })<br>successor.handoff({ context_summary: <span style="color:var(--green)">signed</span>, lineage_append: <span style="color:var(--green)">ok</span> })<br>archive.seal({ immutable: <span style="color:var(--green)">true</span>, query_only_via: <span style="color:var(--gold)">"celestial.sovereign"</span> })</div></div>');
+showSS(0,3,"Licenses revoked one by one");["rl4","rl3","rl2","rl1"].forEach((id,i)=>{at(400+i*500,()=>{const el=document.getElementById(id);if(el)el.classList.add("revoked")})});at(2500,()=>{showSS(1,3,"History archived & sealed");const orb=document.getElementById("r-orb");orb.style.filter="grayscale(.9)";orb.style.opacity=".4";on(document.getElementById("r-b1"));on(document.getElementById("r-archive"))});at(3500,()=>{showSS(2,3,"Successor dispatched with signed context");on(document.getElementById("r-b2"));on(document.getElementById("r-succ"))});at(4300,()=>on(document.getElementById("r-sum")));at(5000,()=>{AGENT_REGISTRY.archivist.licenses=AGENT_REGISTRY.archivist.licenses.map(l=>({...l,revoked:true}));AGENT_REGISTRY.archivist.trust=0;AGENT_REGISTRY.archivist.health={ctx:null,drift:null,coh:null};renderPP();setFleet("archivist","retired","retired");log("Retirement","Licenses revoked. Passport archived. History sealed.","fail","archivist");log("Successor","ARCHIVIST-8 dispatched. Signed context handoff complete.","gold","archivist");verdict("fail","Retired \xb7 sealed","Operational history preserved at the hardware layer \u2014 tamper-resistant, queryable only through the Celestial's own attested interfaces.");finishStep()})}
+
+function setSourcesVisible(visible){q("#sources-row").classList.toggle("is-hidden",!visible)}
+
+function advance(){if(ST.playing)return;if(ST.step===-1){q("#next-ctrl").innerHTML='<button id="btn-play" class="primary">Play Simulation</button><button id="btn-fast" class="primary" style="background:linear-gradient(180deg,var(--teal),var(--teal-s));border-color:var(--teal-s)">Fast Forward (All)</button>';q("#btn-play").onclick=()=>{ST.startMs=Date.now();q("#next-ctrl").innerHTML='<button id="btn-next" class="primary" disabled></button>';ST.step=0;q("#btn-next").onclick=advance;startSimulation()};q("#btn-fast").onclick=()=>{ST.startMs=Date.now();ST.completedOnce=true;q("#timeline").classList.add("interactive");q("#next-ctrl").innerHTML='<button id="btn-next" class="primary" disabled></button>';jumpToStep(STEPS.length-1)};return}ST.playing=true;hideVerdict();const btn=q("#btn-next");btn.disabled=true;btn.innerHTML='<span class="dot"></span>playing\u2026';ST.step++;renderTL();q("#stage-ey").textContent="Stage "+(ST.step+1)+" of "+STEPS.length+" \xb7 "+STEPS[ST.step].label.toUpperCase();({birth:stageBirth,customs:stageCustoms,academy:stageAcademy,simulator:stageSimulator,production:stageProduction,health:stageHealth,retirement:stageRetirement})[STEPS[ST.step].key]()}
+function startSimulation(){setSourcesVisible(false);renderTL();q("#stage-ey").textContent="Stage 1 of "+STEPS.length+" \xb7 BIRTH";stageBirth()}
+
+function doReset(){clearAll();stopOps();ST.playing=false;ST.step=-1;ST.completedOnce=false;q("#timeline").classList.remove("interactive");q("#next-ctrl").innerHTML='<button id="btn-next" class="primary">Begin Simulation &rarr;</button>';q("#btn-next").onclick=advance;AGENT_REGISTRY.archivist={id:null,principal:null,purpose:null,model:null,licenses:[],trust:0,lineage:null,health:{ctx:null,drift:null,coh:null}};ST.inspectedId="archivist";ST.ops={archivist:0,sentinel:8445,scribe:12890,harvest:3102};ST.logs=[];ST.startMs=Date.now();log("Boot","Celestial State online. All layers above now monitored.","gold","system");log("Init","ARCHIVIST-7 awaiting dispatcher signal.","","archivist");q("#stage-ey").textContent="Stage 0 of 7";q("#stage-title").textContent="Ready to begin";q("#stage-desc").innerHTML="Follow <strong>ARCHIVIST-7</strong> \u2014 a cold-storage tiering agent dispatched by Sarah Chen at Acme Financial \u2014 through every institution of the Celestial State.";q("#narr").innerHTML="The Celestial State sits below the OS, anchored in hardware. Every agent \u2014 dispatched by a human, an organization, or a parent agent \u2014 must pass through its institutions before touching a single byte of production data.";setSourcesVisible(true);hideVerdict();hideSS();renderPP();renderTL();setFleet("archivist","","awaiting dispatch");setFleet("librarian","suspect","suspect");inspectAgent("archivist");q("#focus-orb").className="orb sm";q("#play-bar").style.transform="scaleX(0)";scene('<div class="stack"><div class="sl">Application Layer <span>AI Agents \xb7 orchestrators \xb7 tools</span></div><div class="sl">Framework Layer <span>LangChain \xb7 MCP \xb7 AutoGen \xb7 CrewAI</span></div><div class="sl">Operating System <span>Linux kernel \xb7 containers \xb7 syscalls</span></div><div class="sl cs"><span class="cs-lbl">&#x2605; Celestial State</span><span>Identity \xb7 Border \xb7 Academy \xb7 Policing \xb7 Health</span></div><div class="sl">Hardware <span>DPU \xb7 SmartNIC \xb7 Storage controller \xb7 GPU</span></div></div><div style="text-align:center;margin-top:16px;font-size:11.5px;color:var(--ink-faint);letter-spacing:.05em">Everything above the Celestial State is untrusted by default.</div>')}
+
+let resetConfirm=false,resetTimer=null;
+function handleResetClick(){if(resetConfirm){clearTimeout(resetTimer);resetConfirm=false;const btn=q("#btn-reset");btn.innerHTML="&#x21BA; Reset";btn.classList.remove("btn-danger");doReset()}else{resetConfirm=true;const btn=q("#btn-reset");btn.textContent="Confirm Reset?";btn.classList.add("btn-danger");resetTimer=setTimeout(()=>{resetConfirm=false;btn.innerHTML="&#x21BA; Reset";btn.classList.remove("btn-danger")},3000)}}
+q("#btn-next").addEventListener("click",advance);q("#btn-reset").addEventListener("click",handleResetClick);
+q("#btn-comp").onclick=()=>q("#comp-ovr").classList.add("on");
+q("#btn-vision").onclick=()=>q("#vision-ovr").classList.add("on");
+q("#comp-ovr").onclick=(e)=>{if(e.target===q("#comp-ovr"))q("#comp-ovr").classList.remove("on")};
+q("#vision-ovr").onclick=(e)=>{if(e.target===q("#vision-ovr"))q("#vision-ovr").classList.remove("on")};
+renderTL();renderPP();scheduleFitScene();window.addEventListener("resize",()=>{renderTL();scheduleFitScene()});
+</script>
+</body>
+</html>
